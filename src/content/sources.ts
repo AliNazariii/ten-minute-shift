@@ -6,6 +6,7 @@ export interface SourceRecord {
   readonly publisher: string
   readonly published: string
   readonly incidentDate?: string
+  readonly relatedIncident?: string
   readonly url: string
   readonly section: string
   readonly claim: string
@@ -14,6 +15,33 @@ export interface SourceRecord {
 export const sourceCatalogVersion = 1
 
 const mechanisms: readonly SourceRecord[] = [
+  {
+    id: 'postgres-isolation',
+    title: 'Transaction Isolation',
+    publisher: 'PostgreSQL Global Development Group',
+    published: 'مستندات زنده',
+    url: 'https://www.postgresql.org/docs/current/transaction-iso.html',
+    section: 'Repeatable Read Isolation Level',
+    claim: 'در سطح Repeatable Read، خواندن‌های بعدی همان تصویر اولین دستور معمول تراکنش را می‌بینند و تغییرهای بیرون آن تراکنش به آن‌ها اضافه نمی‌شود.',
+  },
+  {
+    id: 'aws-caching',
+    title: 'Caching challenges and strategies',
+    publisher: 'Amazon Builders’ Library',
+    published: '2019-12-05',
+    url: 'https://aws.amazon.com/builders-library/caching-challenges-and-strategies/',
+    section: 'Cache implementation considerations · Thundering herd',
+    claim: 'در نبود داده‌ای که بسیاری هم‌زمان می‌خواهند، موج درخواست‌های مشابه می‌تواند به منبع سرازیر شود. هم‌رسانی بازسازی و تنظیم زمان اعتبار می‌تواند فشار را کم کند.',
+  },
+  {
+    id: 'rfc9111',
+    title: 'RFC 9111 — HTTP Caching',
+    publisher: 'IETF',
+    published: '2022-06',
+    url: 'https://www.rfc-editor.org/rfc/rfc9111.html#section-4.3',
+    section: '4.3 Validation · 4.3.3 Handling a Validation Response',
+    claim: 'در یک درخواست شرطی، ETag نسخهٔ ذخیره شده را معرفی می‌کند. پاسخ 304 اجازه می‌دهد فرادادهٔ cache به‌روز شود و همان بدنهٔ محلی استفاده شود.',
+  },
   {
     id: 'rfc-stale-cache',
     title: 'HTTP Cache-Control Extensions for Stale Content · RFC 5861',
@@ -175,6 +203,24 @@ const mechanisms: readonly SourceRecord[] = [
     url: 'https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/',
     section: 'The anatomy of overload · Testing',
     claim: 'در اضافه‌بار، کار به‌موقع و موفق می‌تواند با بالا رفتن بار کمتر شود. ردّ زودهنگام بخشی از ورودی کمک می‌کند درخواست پذیرفته‌شده در مهلت بماند. خود رد کردن هم هزینهٔ پردازش دارد.',
+  },
+  {
+    id: 'aws-ebs-credits',
+    title: 'Amazon EBS General Purpose SSD volumes',
+    publisher: 'Amazon Web Services',
+    published: 'مستندات زنده',
+    url: 'https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html#gp2-performance',
+    section: 'gp2 volume performance · IOPS performance',
+    claim: 'حجم واجد شرایط gp2 هنگام فراتر رفتن از عملکرد پایه، اعتبار را به اندازهٔ اختلاف مصرف می‌کند. میزان اعتبار باقیمانده مدت تحمل این نرخ را محدود می‌کند.',
+  },
+  {
+    id: 'grpc-cancel',
+    title: 'Cancellation',
+    publisher: 'gRPC',
+    published: '2024-02-29',
+    url: 'https://grpc.io/docs/guides/cancellation/',
+    section: 'Cancelling an RPC Call on the Client Side',
+    claim: 'انقضای مهلت می‌تواند درخواست لغو ایجاد کند. توقف واقعی پردازش به هماهنگی کد سرویس با لغو نیاز دارد و در مسیرهای زنجیره‌ای باید به درخواست‌های زیرین منتقل شود.',
   },
   {
     id: 'aws-ebs',
@@ -350,6 +396,7 @@ const incidents: readonly SourceRecord[] = [
   },
   {
     id: 'cf-2025-kv',
+    relatedIncident: 'gcp-2025-api',
     title: 'Cloudflare service outage June 12, 2025',
     publisher: 'Cloudflare',
     published: '2025-06-12',
@@ -506,7 +553,7 @@ const incidents: readonly SourceRecord[] = [
     incidentDate: '2023-01-14',
     url: 'https://engineering.atspotify.com/2023/02/incident-report-spotify-outage-on-january-14-2023',
     section: 'What happened? · Timeline',
-    claim: 'با بازگشت مخزن پیکربندی از نگه‌داری، یک حالت خرابی تازه، پیکربندی نامعتبر را به DNS داخلی فرستاد. پخش موسیقی و ابزارهای داخلی آسیب دیدند. بازگردانی پیکربندی DNS زمان‌بر بود و کل سرویس به‌تدریج برگشت.',
+    claim: 'با بازگشت مخزن پیکربندی از نگه‌داری، یک حالت خرابی تازه، پیکربندی نامعتبر را به DNS داخلی فرستاد. پخش موسیقی و ابزارهای داخلی آسیب دیدند. کاهش اثر ابتدا برای ابزارهای داخلی و سپس برای ترافیک تولید ثبت شد. گزارش روش دقیق کاهش اثر را شرح نمی‌دهد.',
   },
   {
     id: 'cf-2023-dns',
@@ -602,7 +649,7 @@ const incidents: readonly SourceRecord[] = [
     id: 'cf-2023-tokens',
     title: 'Cloudflare incident on January 24, 2023',
     publisher: 'Cloudflare',
-    published: '2023-01',
+    published: '2023-01-25',
     incidentDate: '2023-01-24',
     url: 'https://blog.cloudflare.com/cloudflare-incident-on-january-24th-2023/',
     section: 'Detailed timeline · Technical description',

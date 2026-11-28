@@ -248,3 +248,72 @@ test('burn rate follows weighted settled operations across long and short window
   assert.ok(Math.abs(sample.shortBurnRate! - 10) < 1e-10)
   assert.ok(Math.abs(sample.burnRate! - 10 / 340 / .01) < 1e-10)
 })
+
+test('reserving fresh starts preserves old work and shows both groups using the same slots', () => {
+  const scenario = fixture({
+    healthy: { demand: 55, capacity: 65, timeout: 0, deadline: 900 }, initialBacklog: 195, initialBacklogAge: 5,
+    actions: [{ id: 'reserve', label: 'reserve', description: '', delay: 0, set: { freshShare: .85 } }],
+  })
+  const start = startRun(scenario)
+  const fifo = lastSample(advance(scenario, start))
+  const reserved = lastSample(advance(scenario, act(scenario, start, 'reserve')))
+  assert.equal(fifo.legacyCompleted, 65)
+  assert.equal(reserved.legacyCompleted, 10)
+  assert.equal(reserved.good, 55)
+  assert.equal(fifo.good, 0)
+  assert.equal(reserved.backlog, fifo.backlog)
+  assert.equal(reserved.legacyBacklog, 185)
+  assert.equal(reserved.oldestBacklogAge, 6)
+})
+
+test('in-flight requests reduce concurrent start slots in subsequent seconds', () => {
+  const scenario = fixture({ healthy: { demand: 12, capacity: 30, concurrency: 12, latency: 2400, timeout: 0 } })
+  const run = advance(scenario, startRun(scenario), 3)
+  assert.deepEqual(run.history.map(sample => sample.capacity), [12, 12, 0, 12])
+  assert.deepEqual(run.history.map(sample => sample.inFlight), [0, 12, 12, 12])
+  assert.equal(run.history[2].backlog, 12)
+})
+
+test('under hysteresis, the same offered demand can be safe or unsafe based on past overload', () => {
+  const scenario = fixture({
+    healthy: { demand: 80, capacity: 110, overloadAt: 98, recoverAt: 62, overloadedCapacity: 43 },
+    fault: { demand: 106 }, events: [{ at: 2, set: { demand: 80 } }, { at: 6, set: { admission: 1 } }],
+    actions: [{ id: 'step-down', label: 'step-down', description: '', delay: 0, set: { admission: .7 } }],
+  })
+  const latched = advance(scenario, startRun(scenario), 3)
+  assert.equal(lastSample(latched).contended, 1)
+  assert.equal(lastSample(latched).capacity, 43)
+  const recovered = advance(scenario, act(scenario, latched, 'step-down'), 5)
+  assert.equal(recovered.vars.admission, 1)
+  assert.equal(lastSample(recovered).contended, 0)
+  assert.equal(lastSample(recovered).capacity, 110)
+  assert.deepEqual(restoreRun(scenario, toRecord(recovered)), recovered)
+})
+
+test('freshness steering preserves destination load while protecting need-to-see-current operations', () => {
+  const scenario = fixture({
+    healthy: { demand: 60, diversion: .3, freshUserShare: .3, destinationCapacity: 30, destinationLoad: 10 },
+    fault: { lag: 30 }, slo: { target: .99, window: 4, stableFor: 2, maxLag: 1 },
+    actions: [{ id: 'steer', label: 'steer', description: '', delay: 0, set: { freshnessSteering: 1 } }],
+  })
+  const run = startRun(scenario)
+  assert.ok(lastSample(advance(scenario, run, 8)).stale > 0)
+  const targeted = advance(scenario, act(scenario, run, 'steer'), 8)
+  assert.equal(lastSample(targeted).stale, 0)
+  assert.equal(lastSample(targeted).toleratedStale, 42)
+  assert.equal(lastSample(targeted).good, 60)
+  assert.equal(lastSample(targeted).destinationEligible, 10)
+  assert.equal(outcome(scenario, targeted), 'stable')
+})
+
+test('deadline-aware retry keeps a fast recovery but does not send an already late retry', () => {
+  const scenario = fixture({
+    healthy: { demand: 10, retryLimit: 1, deadline: 1450, timeout: 1700, deadlineAwareRetry: 1 },
+    fault: { latency: 2400 }, events: [{ at: 2, set: { demand: 0, latency: 100 } }],
+  })
+  const run = advance(scenario, startRun(scenario), 5)
+  assert.equal(run.history[2].suppressedRetries, 10)
+  assert.equal(summarize(scenario, run).attempts, 10)
+  assert.equal(summarize(scenario, run).eligible, 10)
+  assert.equal(summarize(scenario, run).good, 0)
+})

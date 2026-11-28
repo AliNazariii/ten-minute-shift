@@ -16,6 +16,9 @@ export const engineBatchMeta = {
   warmBefore: { id: 'before-the-next-cut', version: 1, title: 'نوبت بعدی نگهداری', service: 'barg', difficulty: 3, family: 'periodic', skill: 'verify-recovery', signal: 'late-preview' },
   byteCapacity: { id: 'same-count-more-bytes', version: 1, title: 'شمار فایل ثابت است', service: 'barg', difficulty: 2, family: 'storage', skill: 'locate-bottleneck', signal: 'late-preview' },
   retryBudget: { id: 'after-the-users-deadline', version: 1, title: 'تأییدهای پس از مهلت', service: 'bazaar', difficulty: 3, family: 'retries', skill: 'verify-recovery', signal: 'late-payment' },
+  burstReserve: { id: 'empty-burst-balance', version: 1, title: 'ظرفیت چند ثانیهٔ اول', service: 'barg', difficulty: 3, family: 'storage', skill: 'verify-recovery', signal: 'late-preview' },
+  clientAbort: { id: 'after-client-cancel', version: 1, title: 'درخواست پس از قطع', service: 'bazaar', difficulty: 3, family: 'dependency', skill: 'locate-bottleneck', signal: 'late-payment' },
+  infraAlert: { id: 'attempts-look-red', version: 1, title: 'نمودار تلاش‌ها قرمز است', service: 'peyk', difficulty: 2, family: 'telemetry', skill: 'compare-cohorts', signal: 'late-message' },
 } as const satisfies Record<string, ScenarioMeta>
 
 export const engineBatchIndex: ScenarioMeta[] = Object.values(engineBatchMeta)

@@ -16,7 +16,8 @@ export function evidenceDetail(evidence: Evidence, run: Run) {
     ${evidence.rows.length ? `<dl>${evidence.rows.map(row => {
       const data = row.from === 'sensor' ? sensor : row.from === 'sample' ? sample : run.vars
       const value = data[row.key as keyof typeof data] as number | undefined
-      return `<div><dt>${e(row.label)}</dt><dd>${technical(value !== undefined && row.key === 'ratio' ? value * 100 : value, row.key === 'ratio' ? '%' : row.unit)}</dd></div>`
+      const percentage = row.key === 'ratio' || row.key === 'destinationRatio'
+      return `<div><dt>${e(row.label)}</dt><dd>${technical(value !== undefined && percentage ? value * 100 : value, percentage ? '%' : row.unit)}</dd></div>`
     }).join('')}</dl>` : ''}
     ${evidence.log ? `<div><span class="meta">نمونهٔ آغاز شیفت</span><pre class="mono" lang="en" dir="ltr">${e(evidence.log)}</pre></div>` : ''}
     ${evidence.glossary ? `<p class="glossary"><strong>${e(evidence.glossary.term)}</strong> ${e(evidence.glossary.explanation)}</p>` : ''}
@@ -76,8 +77,8 @@ export function desk({
         </div>
         <section class="panel observation" aria-labelledby="observation-title">
           <div class="panel-head"><div><span class="section-tag">${icon('bars', 17)} تله‌متری</span><h2 id="observation-title">روند تجربهٔ کاربر</h2></div><span class="severity ${remaining === 0 ? 'healthy' : ''}">${icon(remaining === 0 ? 'check' : 'alert', 15)} ${state}</span></div>
-          <div class="metrics" aria-label="معیارهای نمودار">${metricButtons(metric)}</div>
-          ${chart({ primary: run.history, metric, cursor, target: scenario.slo.target, duration: scenario.duration })}
+          <div class="metrics" aria-label="معیارهای نمودار">${metricButtons(metric, scenario)}</div>
+          ${chart({ primary: run.history, metric, cursor, target: metric === 'destinationRatio' ? scenario.slo.destinationTarget ?? scenario.slo.target : scenario.slo.target, duration: scenario.duration })}
           ${metric === 'ratio' ? `<details id="slo-details" class="extra"><summary>تعریف هدف و مخرج شمارش</summary><p>${e(scenario.sloDescription.eligible)} ${e(scenario.sloDescription.good)} ${e(scenario.sloDescription.window)}</p><p>مخرج نمودار تعداد عملیات نهایی‌شدهٔ واجد شرایط در پنجره است. عملیاتِ در جریان پس از دریافت نتیجه در نمونه ثبت می‌شود.</p></details>` : ''}
         </section>
         <section class="panel actions" id="actions-panel" tabindex="-1" aria-labelledby="actions-title">
@@ -91,7 +92,7 @@ export function desk({
                 ${action.timeCost ? `<span>· ${number(action.timeCost)} ثانیه برای اجرا</span>` : ''}
                 ${action.cost ? `<span>· هزینهٔ ${number(action.cost)} واحد</span>` : ''}
               </div>${disabled ? `<p class="meta unavailable">${e(disabled)}</p>` : ''}</div>
-              <button class="button small" id="action-${e(action.id)}" data-cmd="action" data-id="${e(action.id)}" aria-label="درخواست اقدام: ${e(action.label)}" ${disabled ? 'disabled' : ''}>درخواست اقدام</button>
+              <button class="button small" id="action-${e(action.id)}" data-cmd="action" data-id="${e(action.id)}" aria-label="درخواست اقدام، ${e(action.label)}" ${disabled ? 'disabled' : ''}>درخواست اقدام</button>
             </article>`
           }).join('')}</div>
         </section>

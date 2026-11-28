@@ -7,6 +7,9 @@ export const defaults: Vars = {
   upstreamCapacity: 1_000_000,
   dependencyCapacity: 1_000_000,
   dependencyWork: 1,
+  burstRate: 0,
+  creditLimit: 0,
+  creditRefill: 0,
   concurrency: 1_000_000,
   destinationConcurrency: 1_000_000,
   freshShare: 0,
@@ -31,6 +34,7 @@ export const defaults: Vars = {
   tailRate: 0,
   deadline: 3000,
   timeout: 1500,
+  cooperativeCancel: 1,
   errorRate: 0,
   dependencyErrorRate: 0,
   isolateDependency: 0,
@@ -45,7 +49,7 @@ export const defaults: Vars = {
   cost: 0,
 }
 
-const fractions = new Set<keyof Vars>(['admission', 'diversion', 'errorRate', 'dependencyErrorRate', 'isolateDependency', 'destinationErrorRate', 'tailRate', 'retryToDestination', 'freshShare', 'freshUserShare', 'freshnessSteering', 'deadlineAwareRetry'])
+const fractions = new Set<keyof Vars>(['admission', 'diversion', 'errorRate', 'dependencyErrorRate', 'isolateDependency', 'destinationErrorRate', 'tailRate', 'retryToDestination', 'freshShare', 'freshUserShare', 'freshnessSteering', 'deadlineAwareRetry', 'cooperativeCancel'])
 const signed = new Set<keyof Vars>(['lagGrowth', 'destinationLagGrowth'])
 const primaryKey = 'primary'
 const destinationKey = 'destination'
@@ -94,19 +98,26 @@ function currentContention(vars: Vars, primaryIntake: number, previouslyContende
   return primaryIntake > threshold
 }
 
-function capacity(vars: Vars, contended: boolean, flight: Flight[]): Record<Route, number> {
+function occupied(run: SampleState, route: Route): number {
+  return workCount(run.work.flight, route) + run.work.detached.reduce((count, entry) =>
+    count + (entry.route === route && entry.from <= run.t ? entry.count : 0), 0)
+}
+
+function capacity(run: SampleState, contended: boolean): Record<Route, number> {
+  const { vars } = run
   const contention = contended ? vars.overloadedCapacity : Infinity
-  const dependency = vars.dependencyWork > 0 ? vars.dependencyCapacity / vars.dependencyWork : Infinity
+  const burst = Math.min(run.work.credits, vars.burstRate, vars.creditLimit)
+  const dependency = vars.dependencyWork > 0 ? (vars.dependencyCapacity + burst) / vars.dependencyWork : Infinity
   const sync = vars.lag > 0 && vars.lagGrowth < 0 ? vars.syncLoad : 0
   const normal = Math.min(vars.capacity, vars.upstreamCapacity, dependency, contention) - vars.backgroundLoad - sync
   return {
-    primary: Math.max(0, Math.floor(Math.min(normal, vars.concurrency - workCount(flight, primaryKey)))),
+    primary: Math.max(0, Math.floor(Math.min(normal, vars.concurrency - occupied(run, primaryKey)))),
     destination: Math.max(0, Math.floor(Math.min(vars.destinationCapacity,
-      vars.destinationConcurrency - workCount(flight, destinationKey)))),
+      vars.destinationConcurrency - occupied(run, destinationKey)))),
   }
 }
 
-function workCount(entries: Work[], route: Route): number {
+function workCount(entries: Pick<Work, 'route' | 'count'>[], route: Route): number {
   return entries.reduce((total, entry) => total + (entry.route === route ? entry.count : 0), 0)
 }
 
@@ -135,7 +146,7 @@ function projection(scenario: Scenario, run: SampleState, demand: number, primar
   const primaryBacklog = workCount(run.work.queue, primaryKey)
   const destinationBacklog = workCount(run.work.queue, destinationKey)
   const contended = run.t === 0 ? currentContention(vars, primaryIntake, false) : run.work.contended
-  const slots = limits ?? capacity(vars, contended, run.work.flight)
+  const slots = limits ?? capacity(run, contended)
   const admitted = demand * vars.admission
   const diverted = admitted * vars.diversion
   const normal = admitted - diverted
@@ -148,6 +159,10 @@ function projection(scenario: Scenario, run: SampleState, demand: number, primar
   const freshAtDestination = freshRouteCount(vars, fresh, diverted, normal, diverted * vars.freshUserShare)
   const normalStale = vars.lag > maxLag ? fresh - freshAtDestination : 0
   const destinationStale = vars.destinationLag > maxLag ? freshAtDestination : 0
+  const alreadyLate = (total: number, entry: Work) => total + (entry.audience === 'main'
+    && (run.t - entry.born) * 1000 > vars.deadline ? entry.count : 0)
+  const overdue = vars.deadline === 0 ? 0 : [run.work.queue, run.work.flight, run.work.retries]
+    .reduce((total, lane) => lane.reduce(alreadyLate, total), 0)
   const primary = {
     ratio: usual.ratio * (1 - vars.tailRate) + tail.ratio * vars.tailRate,
     latency: usual.latency * (1 - vars.tailRate) + tail.latency * vars.tailRate,
@@ -156,6 +171,9 @@ function projection(scenario: Scenario, run: SampleState, demand: number, primar
     slots.destination, vars.destinationLatency + vars.sharedLatency, vars.destinationErrorRate, vars)
   return {
     capacity: slots.primary,
+    overdue,
+    creditBalance: run.work.credits,
+    detachedWork: run.work.detached.reduce((sum, hold) => sum + (hold.from <= run.t ? hold.count : 0), 0),
     contended: Number(contended),
     backlog: primaryBacklog + workCount(run.work.queue.filter(work => work.audience === 'main'), destinationKey),
     legacyBacklog: run.work.queue.reduce((sum, entry) => sum + (entry.audience === 'prior' ? entry.count : 0), 0),
@@ -208,7 +226,7 @@ function sample(scenario: Scenario, run: SampleState, demand: number, counts: Co
     || (destinationWindowEligible > 0 && destinationRatio >= (scenario.slo.destinationTarget ?? scenario.slo.target)
       && metrics.destinationBacklog <= (scenario.slo.maxDestinationBacklog ?? scenario.slo.maxBacklog ?? 0))
   const healthy = windowEligible > 0 && ratio >= scenario.slo.target
-    && metrics.backlog <= (scenario.slo.maxBacklog ?? 0)
+    && metrics.backlog <= (scenario.slo.maxBacklog ?? 0) && metrics.overdue === 0
     && (run.vars.freshUserShare < 1 || metrics.servedLag <= (scenario.slo.maxLag ?? Infinity)) && destinationHealthy
   const { totalLatency, ...operations } = counts
   return {
@@ -364,6 +382,10 @@ function processService(scenario: Scenario, run: Run, counts: Counts, work: Work
   const spent = timeout ? vars.timeout - waiting : latency
   const responseTime = (t - work.born) * 1000 + spent
   const due = t + Math.max(0, Math.ceil(spent / 1000) - 1)
+  if (timeout && !vars.cooperativeCancel) {
+    const until = t + Math.max(0, Math.ceil(latency / 1000) - 1)
+    if (until > due && count) run.work.detached.push({ route: work.route, count, from: due, until })
+  }
   const errorRate = primary ? primaryError(vars) : vars.destinationErrorRate
   const errors = timeout ? 0 : expectedCount(count, errorRate, random(run.seed, t, stream))
   const results: [number, Flight['result']][] = timeout ? [[count, 'timeout']] : [[errors, 'error'], [count - errors, 'success']]
@@ -393,6 +415,7 @@ function reserveForFresh(scenario: Scenario, run: Run, counts: Counts, slots: Re
 /** One deterministic second. Inputs and work are already isolated from the previous public Run. */
 export function simulateSecond(scenario: Scenario, run: Run): Sample {
   const counts = emptyCounts()
+  run.work.detached = run.work.detached.filter(hold => hold.until > run.t)
   const finishing = run.work.flight.filter(flight => flight.due <= run.t)
   run.work.flight = run.work.flight.filter(flight => flight.due > run.t)
   for (const flight of finishing) settle(flight, scenario, run, counts)
@@ -403,7 +426,7 @@ export function simulateSecond(scenario: Scenario, run: Run): Sample {
   run.work.queue.push(...issuing)
   const demand = arrivals(run, counts)
   run.work.contended = currentContention(run.vars, counts.primaryAttempts, run.work.contended)
-  const limits = capacity(run.vars, run.work.contended, run.work.flight)
+  const limits = capacity(run, run.work.contended)
   const slots = { ...limits }
   const queue: Work[] = []
   for (const work of reserveForFresh(scenario, run, counts, slots)) {
@@ -418,5 +441,13 @@ export function simulateSecond(scenario: Scenario, run: Run): Sample {
     if (starts < work.count) queue.push({ ...work, count: work.count - starts })
   }
   run.work.queue = queue
+  if (run.vars.creditLimit > 0) {
+    const dependencyUsed = (limits.primary - slots.primary) * run.vars.dependencyWork
+    const remainingBase = run.vars.dependencyCapacity - dependencyUsed
+    const accrued = Math.min(remainingBase, run.vars.creditRefill)
+    run.work.credits = Math.max(0, Math.min(run.vars.creditLimit, run.work.credits + accrued))
+  } else {
+    run.work.credits = 0
+  }
   return sample(scenario, run, demand, counts, limits)
 }

@@ -290,7 +290,7 @@ const tokens = incident(meta.tokens, {
   },
   hypotheses: labels('خود فایل از محل ذخیره پاک شده و مجوز تغییری نکرده', 'سابقهٔ مجوز در داده تغییر کرده و نسخهٔ معیوب با فاصله به پردازه‌ها رسیده', 'همهٔ پردازه‌ها از لحظهٔ انتشار کد یک خطای یکسان دارند'),
   evidence: [
-    { ...inspect('auth-record-version', 'تاریخچهٔ مجوز و زمان انتشار', 'لاگ ساختگی شیفت شمارهٔ نسخهٔ بی‌سازوکار و دیر رسیدن رکورد را مقایسه می‌کند. هیچ مقدار واقعی مجوز در لاگ نیست.', setting('dependencyErrorRate', 'خطای ناشی از انتشار رکورد'), setting('isolateDependency', 'سهم انتشار آسیب‌زا مسدودشده'), sample('errors', 'خطای باز کردن فایل', 'عملیات')), log: 'record rev=84 invalid_field=missing; code_rollback=complete cache_rev=83 age=11' },
+    { ...inspect('auth-record-version', 'تاریخچهٔ مجوز و زمان انتشار', 'لاگ نمونه شمارهٔ نسخهٔ رکورد ثبت‌شده و دیر رسیدن آن به مسیر مصرف را نشان می‌دهد.', setting('dependencyErrorRate', 'خطای ناشی از انتشار رکورد'), setting('isolateDependency', 'سهم انتشار آسیب‌زا مسدودشده'), sample('errors', 'خطای باز کردن فایل', 'عملیات')), log: 'record rev=84 invalid_field=missing; code_rollback=complete cache_rev=83 age=11' },
     inspect('auth-user-view', 'عملیات پس از رسیدن رکورد', 'دریافت رسید ذخیره همراه با یک خطای دسترسی در مرحلهٔ خواندن ممکن است.', sample('ratio', 'خواندن به‌موقع'), sample('lag', 'سن نمای آغاز از دادهٔ ثبت‌شده', 'ثانیه')),
   ],
   actions: [

@@ -186,7 +186,7 @@ async function enter(id: string, options: { seed?: number; replay?: boolean; rou
       options.retain ? active ?? draft :
       options.practice ? undefined : (active && !active.main.finished && !active.practice ? active : draft)
     const session = selected ? structuredClone(selected) : {
-      id, key: crypto.randomUUID(), main: { record: toRecord(startRun(options.variant ? applyVariant(definition, options.variant) : definition, options.seed)), notes: [] },
+      id, key: globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2), main: { record: toRecord(startRun(options.variant ? applyVariant(definition, options.variant) : definition, options.seed)), notes: [] },
       variant: options.variant, view: 'main' as const, practice: options.practice,
     }
     if (options.replay && !selected) {

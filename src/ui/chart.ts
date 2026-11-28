@@ -1,4 +1,4 @@
-import type { Sample } from '../engine/index.ts'
+import type { Sample, Scenario } from '../engine/index.ts'
 import { escape, technical, time } from './html.ts'
 
 export const metrics = {
@@ -6,6 +6,8 @@ export const metrics = {
   backlog: { title: 'کارهای منتظر', unit: 'کار', cap: 0, key: 'backlog' },
   latency: { title: 'زمان پاسخ برآوردی', unit: 'ms', cap: 0, key: 'latency' },
   lag: { title: 'سن دادهٔ خوانده‌شده', unit: 's', cap: 0, key: 'servedLag' },
+  destinationLatency: { title: 'زمان پاسخ مسیر دوم', unit: 'ms', cap: 0, key: 'destinationLatency' },
+  destinationRatio: { title: 'نتیجهٔ کاربران قبلی مقصد', unit: '%', cap: 100, key: 'destinationRatio' },
   attempts: { title: 'تلاش‌های زیرساخت', unit: 'تلاش', cap: 0, key: 'attempts' },
 } as const
 
@@ -17,7 +19,7 @@ const inset = 5
 
 export function metricValue(sample: Sample, metric: Metric) {
   const value = sample[metrics[metric].key]
-  return metric === 'ratio' ? value * 100 : value
+  return metrics[metric].unit === '%' ? value * 100 : value
 }
 
 export function chart({
@@ -58,7 +60,7 @@ export function chart({
           <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
             <defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="var(--accent)" stop-opacity=".22"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
             ${[0, 0.25, .5, .75, 1].map(fraction => `<path class="grid-line" d="M0 ${y(max * fraction)}H${W}"/>`).join('')}
-            ${metric === 'ratio' ? `<path class="goal-line" d="M0 ${y(target * 100)}H${W}"/>` : ''}
+            ${info.unit === '%' ? `<path class="goal-line" d="M0 ${y(target * 100)}H${W}"/>` : ''}
             ${primary.length > 1 && !alternative ? `<path fill="url(#chart-fill)" d="${path(primary)}L${x(primary.at(-1)!.t)} ${H}L${x(primary[0].t)} ${H}Z"/>` : ''}
             ${fork === undefined ? '' : `<path class="fork-line" d="M${x(fork)} 0V${H}"/>`}
             <path class="main-line" d="${path(primary)}"/>
@@ -87,8 +89,9 @@ export function chart({
     </figure>`
 }
 
-export function metricButtons(active: Metric) {
-  return Object.entries(metrics).map(([key, metric]) =>
+export function metricButtons(active: Metric, scenario: Scenario) {
+  const showDestination = (scenario.healthy.destinationLoad ?? 0) > 0 || (scenario.fault?.destinationLoad ?? 0) > 0
+  return Object.entries(metrics).filter(([key]) => showDestination || !key.startsWith('destination')).map(([key, metric]) =>
     `<button type="button" class="metric" data-metric="${key}" id="metric-${key}" aria-pressed="${active === key}">${escape(metric.title)}</button>`,
   ).join('')
 }

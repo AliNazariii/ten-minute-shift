@@ -67,7 +67,8 @@ for (const meta of catalog) {
     }
     for (const replaySeed of [0, seed, 0xFFFF_FFFF]) {
       const successfulRuns = scenario.acceptance.strategies.map(ids => execute(scenario, ids, witnessTime, replaySeed))
-      assert.ok(successfulRuns.some(run => outcome(scenario, run) === 'stable'), `at least one strategy must recover at seed ${replaySeed}`)
+      successfulRuns.forEach((run, index) => assert.equal(outcome(scenario, run), 'stable',
+        `strategy ${scenario.acceptance.strategies[index].join(', ')} must recover at seed ${replaySeed}`))
       const intended = successfulRuns[0]
       const alternate = execute(scenario, scenario.acceptance.alternative, witnessTime, replaySeed)
       assert.deepEqual(intended.history.map(sample => sample.arrivals), alternate.history.map(sample => sample.arrivals), 'counterfactual inputs must be held fixed')

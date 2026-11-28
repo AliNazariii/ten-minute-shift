@@ -291,3 +291,6 @@ textarea { resize: vertical; }
 .context-jump { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; min-height: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--accent); font-size: .78rem; }
 .context-jump:hover { border-color: var(--accent); }
 @media (max-width: 770px) { .context-jump { display: none; } }
+
+.review-open { margin-block-start: 8px; }
+@media (max-width: 770px) { .speed-label select { min-height: 44px; } }

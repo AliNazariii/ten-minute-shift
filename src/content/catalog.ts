@@ -1,5 +1,7 @@
+import { mechanismIndex } from './mechanism-index.ts'
 import { deskMeta } from './desk-meta.ts'
 import { shiftIndex } from './index-data.ts'
+import { researchExerciseIndex } from './research-exercise-index.ts'
 import { recoveryIndex } from './recovery-index.ts'
 import { engineBatchIndex } from './engine-batch-index.ts'
 import { adaptedIndex } from './incident-shifts-index.ts'
@@ -11,7 +13,17 @@ export { families } from './types.ts'
 export { services } from './services.ts'
 export type { Evidence, ScenarioMeta, ShiftScenario } from './types.ts'
 
-const loaders: Record<string, () => Promise<ShiftScenario>> = {
+type ScenarioLoader = () => Promise<ShiftScenario>
+
+function batchLoaders(index: readonly ScenarioMeta[], load: () => Promise<readonly ShiftScenario[]>) {
+  return Object.fromEntries(index.map(({ id }): [string, ScenarioLoader] => [id, async () => {
+    const scenario = (await load()).find(candidate => candidate.id === id)
+    if (!scenario) throw new Error(`Missing content: ${id}`)
+    return scenario
+  }]))
+}
+
+const loaders: Record<string, ScenarioLoader> = {
   'reopened-note': () => import('./cases/pilots.ts').then(cases => cases.reopened),
   'preview-delay': () => import('./cases/pilots.ts').then(cases => cases.queue),
   'preview-delay-peer': () => import('./cases/pilots.ts').then(cases => cases.storage),
@@ -32,37 +44,26 @@ const loaders: Record<string, () => Promise<ShiftScenario>> = {
   'two-bank-routes': () => import('./cases/incident-shifts.ts').then(cases => cases.kv),
   'doors-back-open': () => import('./cases/incident-shifts.ts').then(cases => cases.meta),
   'same-config-two-zones': () => import('./cases/incident-shifts.ts').then(cases => cases.rings),
-  ...Object.fromEntries(Object.values(recoveryIndex).map(meta => [meta.id, async () => {
-    const { recoveryBatch } = await import('./cases/recovery.ts')
-    const scenario = recoveryBatch.find(candidate => candidate.id === meta.id)
-    if (!scenario) throw new Error(`Missing content: ${meta.id}`)
-    return scenario
-  }])),
-  ...Object.fromEntries(deskMeta.map(meta => [meta.id, async () => {
-    const { loadDeskCase } = await import('./cases/desk-batch.ts')
-    return loadDeskCase(meta.id)
-  }])),
-  ...Object.fromEntries(engineBatchIndex.map(meta => [meta.id, async () => {
-    const { engineBatch } = await import('./cases/engine-batch.ts')
-    const scenario = engineBatch.find(candidate => candidate.id === meta.id)
-    if (!scenario) throw new Error(`Missing content: ${meta.id}`)
-    return scenario
-  }])),
-  ...Object.fromEntries(followupIncidentIndex.map(meta => [meta.id, async () => {
-    const { followupIncidentBatch } = await import('./cases/followup-incidents.ts')
-    const scenario = followupIncidentBatch.find(candidate => candidate.id === meta.id)
-    if (!scenario) throw new Error(`Missing content: ${meta.id}`)
-    return scenario
-  }])),
-  ...Object.fromEntries(incidentResearchIndex.map(meta => [meta.id, async () => {
-    const { incidentResearchBatch } = await import('./cases/incident-research-batch.ts')
-    const scenario = incidentResearchBatch.find(candidate => candidate.id === meta.id)
-    if (!scenario) throw new Error(`Missing content: ${meta.id}`)
-    return scenario
-  }])),
+  ...batchLoaders(incidentResearchIndex, () => import('./cases/incident-research-batch.ts').then(cases => cases.incidentResearchBatch)),
+  ...batchLoaders(engineBatchIndex, () => import('./cases/engine-batch.ts').then(cases => cases.engineBatch)),
+  ...batchLoaders(Object.values(recoveryIndex), () => import('./cases/recovery.ts').then(cases => cases.recoveryBatch)),
+  ...batchLoaders(followupIncidentIndex, () => import('./cases/followup-incidents.ts').then(cases => cases.followupIncidentBatch)),
+  ...batchLoaders(deskMeta, () => import('./cases/desk-batch.ts').then(cases => cases.deskCases)),
+  ...batchLoaders(Object.values(mechanismIndex), () => import('./cases/mechanisms.ts').then(cases => cases.mechanismBatch)),
+  ...batchLoaders(researchExerciseIndex, () => import('./cases/research-exercises.ts').then(cases => cases.researchExerciseBatch)),
 }
 
-export const catalog: ScenarioMeta[] = [...Object.values(shiftIndex), ...Object.values(adaptedIndex), ...incidentResearchIndex, ...engineBatchIndex, ...Object.values(recoveryIndex), ...followupIncidentIndex, ...deskMeta].filter(meta => Object.hasOwn(loaders, meta.id))
+export const catalog: ScenarioMeta[] = [
+  ...Object.values(shiftIndex),
+  ...Object.values(adaptedIndex),
+  ...incidentResearchIndex,
+  ...engineBatchIndex,
+  ...Object.values(recoveryIndex),
+  ...followupIncidentIndex,
+  ...deskMeta,
+  ...Object.values(mechanismIndex),
+  ...researchExerciseIndex,
+]
 
 export async function loadScenario(id: string): Promise<ShiftScenario> {
   const loader = Object.hasOwn(loaders, id) ? loaders[id] : undefined

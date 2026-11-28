@@ -2,8 +2,8 @@ import type { ShiftScenario } from './types.ts'
 
 /** Validated training variations. They never enter the independent catalog. */
 export const variants = [
-  { id: 'light-queue', caseId: 'preview-delay', title: 'صف آغازین ۳۰۰ کار', backlog: 300, explanation: 'با مازاد ۲۰ کار در ثانیه، تخلیه ۱۵ ثانیه بعد از اثر اقدام طول می‌کشد.' },
-  { id: 'heavy-queue', caseId: 'preview-delay', title: 'صف آغازین ۹۰۰ کار', backlog: 900, explanation: 'با مازاد ۲۰ کار در ثانیه، تخلیه ۴۵ ثانیه بعد از اثر اقدام طول می‌کشد.' },
+  { id: 'light-queue', caseId: 'preview-delay', title: 'صف آغازین ۳۰۰ کار', backlog: 300, explanation: 'با مازاد ۲۰ کار در ثانیه، تخلیه در ۱۵ گام یک‌ثانیه‌ای انجام می‌شود؛ اولین کاهش در گام اثر است.' },
+  { id: 'heavy-queue', caseId: 'preview-delay', title: 'صف آغازین ۹۰۰ کار', backlog: 900, explanation: 'با مازاد ۲۰ کار در ثانیه، تخلیه در ۴۵ گام یک‌ثانیه‌ای انجام می‌شود؛ اولین کاهش در گام اثر است.' },
   { id: 'early-storage', caseId: 'preview-delay-peer', title: 'شروع زودتر با صف ۱۰۰ کار', backlog: 100, explanation: 'افزودن کارگر همچنان محدودیت نوشتن را باز نمی‌کند. جداسازی خروجی کم‌اولویت زودتر اثر می‌گذارد.' },
 ] as const
 

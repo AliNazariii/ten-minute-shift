@@ -6,6 +6,9 @@ export interface Vars {
   upstreamCapacity: number
   dependencyCapacity: number
   dependencyWork: number
+  burstRate: number
+  creditLimit: number
+  creditRefill: number
   concurrency: number
   destinationConcurrency: number
   freshShare: number
@@ -30,6 +33,7 @@ export interface Vars {
   tailRate: number
   deadline: number
   timeout: number
+  cooperativeCancel: number
   errorRate: number
   dependencyErrorRate: number
   isolateDependency: number
@@ -77,6 +81,7 @@ export interface Scenario {
   fault?: VarsChange
   initialBacklog?: number
   initialBacklogAge?: number
+  initialCredits?: number
   duration: number
   events?: Event[]
   actions: Action[]
@@ -110,7 +115,10 @@ export interface Sample extends Counts {
   legacyErrors: number
   oldestBacklogAge: number
   inFlight: number
+  detachedWork: number
+  creditBalance: number
   retryPending: number
+  overdue: number
   /** Estimated response time for a new operation at current routing weights. */
   latency: number
   primaryLatency: number
@@ -163,6 +171,7 @@ export interface RunRecord {
 }
 
 export type Route = 'primary' | 'destination'
+export interface DetachedWork { route: Route; count: number; from: number; until: number }
 export type Audience = 'main' | 'destination' | 'prior'
 export interface Work {
   born: number
@@ -193,7 +202,7 @@ export interface Run {
   actions: ScheduledAction[]
   pending: ScheduledAction[]
   /** Derived state. Save and restore through RunRecord. */
-  work: { queue: Work[]; flight: Flight[]; retries: Work[]; contended: boolean }
+  work: { queue: Work[]; flight: Flight[]; retries: Work[]; detached: DetachedWork[]; contended: boolean; credits: number }
 }
 
 export type Outcome = 'stable' | 'partial' | 'failed'

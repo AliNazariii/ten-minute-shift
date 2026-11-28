@@ -1,9 +1,9 @@
 import type { ShiftScenario } from '../content/catalog.ts'
 import type { SourceRecord } from '../content/sources.ts'
-import { outcome as runOutcome, type Run, type Sample } from '../engine/index.ts'
+import { outcome as runOutcome, summarize, type Run, type Sample } from '../engine/index.ts'
 import type { Journal } from '../storage.ts'
 import { chart, metricButtons, type Metric } from './chart.ts'
-import { current, familyLabel, statusLabel } from './desk.ts'
+import { familyLabel, statusLabel } from './desk.ts'
 import { escape as e, icon, number, technical, time } from './html.ts'
 
 function totals(history: Sample[]) {
@@ -45,7 +45,7 @@ export function review({ scenario, original, alternate, fork, journal, view, met
   const firstAction = run.actions[0]?.at ?? Infinity
   const hasEarlyEvidence = observed.some(note => note.id === decisive?.id && (note.t < firstAction || (note.t === firstAction && note.beforeActions === 0)))
   const firstStable = run.history.find(sample => sample.stableFor >= scenario.slo.stableFor)?.t
-  const harm = run.history.filter(sample => sample.t && sample.eligible && sample.good / sample.eligible < scenario.slo.target).length
+  const finished = summarize(scenario, run)
   const forkTime = fork === undefined ? undefined : original.actions[fork]?.at
   const horizon = Math.min(original.t, alternate?.t ?? original.t)
   const compare = (branch: Run) => totals(branch.history.filter(sample => sample.t <= horizon && sample.t > (forkTime ?? -1)))
@@ -85,9 +85,10 @@ export function review({ scenario, original, alternate, fork, journal, view, met
     </section>
     <div class="stat-grid review-stats">
       <div class="stat"><span>عملیات مطابق هدف</span><strong data-testid="finished-good">${technical(counts.good)}</strong><small>از ${number(counts.eligible)} عملیات نهایی‌شده</small></div>
-      <div class="stat"><span>زمان بیرون از هدف</span><strong>${technical(harm, 's')}</strong><small>گام‌هایی با نتیجهٔ کاربر زیر هدف</small></div>
-      <div class="stat"><span>تلاش‌های زیرساخت</span><strong>${technical(counts.attempts)}</strong><small>هزینهٔ اقدام ${technical(current(run).cost)}</small></div>
+      <div class="stat"><span>زمان بیرون از هدف</span><strong>${technical(finished.impactedSeconds, 's')}</strong><small>گام‌هایی با نرخ زیر هدف یا عملیات معوق</small></div>
+      <div class="stat"><span>تلاش‌های زیرساخت</span><strong>${technical(counts.attempts)}</strong><small>هزینهٔ اقدام ${technical(finished.cost)}</small></div>
     </div>
+    ${finished.unresolved ? `<p class="review-open meta">${number(finished.unresolved)} عملیات گروه اصلی تا این لحظه نتیجهٔ نهایی نگرفته‌اند.</p>` : ''}
     <div class="review-grid">
       <div class="desk-main">
         <section class="panel observation compare" aria-labelledby="compare-title">
@@ -95,8 +96,8 @@ export function review({ scenario, original, alternate, fork, journal, view, met
           ${alternate ? `<button class="button small" id="switch-view" data-cmd="switch">${view === 'main' ? 'نمای شاخهٔ جایگزین' : 'بازگشت به اجرای اصلی'}</button>` : ''}</div>
           ${alternate ? `<div class="legend"><span class="main-legend">اجرای اصلی</span><span class="alt-legend">شاخهٔ جایگزین</span><span class="fork-legend">لحظهٔ تصمیم</span></div>` :
             '<p class="muted">از خط زمان، یک تصمیم را انتخاب کن و پیامد انتخاب دیگری را با همان رویدادها ببین.</p>'}
-          <div class="metrics" aria-label="معیارهای نمودار">${metricButtons(metric)}</div>
-          ${chart({ primary: original.history, alternative: alternate?.history, metric, cursor, target: scenario.slo.target, duration: scenario.duration, fork: forkTime })}
+          <div class="metrics" aria-label="معیارهای نمودار">${metricButtons(metric, scenario)}</div>
+          ${chart({ primary: original.history, alternative: alternate?.history, metric, cursor, target: metric === 'destinationRatio' ? scenario.slo.destinationTarget ?? scenario.slo.target : scenario.slo.target, duration: scenario.duration, fork: forkTime })}
           ${alternate && altCounts ? `<div class="branch-summary">
             <p>از لحظهٔ تصمیم تا ${technical(horizon, 's')}، آخرین زمان مشترک</p>
             <table data-testid="branch-comparison"><thead><tr><th scope="col">معیار</th><th scope="col">اصلی</th><th scope="col">جایگزین</th></tr></thead><tbody>

@@ -15,7 +15,7 @@ export function library(save: Save, tab: 'library' | 'progress') {
   <main class="wrap library" id="main" tabindex="-1">
     <div class="context"><div class="breadcrumbs">${icon(tab === 'library' ? 'archive' : 'bars', 17)} ${title}</div><span class="saved-label">پیشرفت همین مرورگر</span></div>
     <div class="library-head"><div><h1 id="shift-title" tabindex="-1">${title}</h1><p class="lead">${number(seen.size)} از ${number(catalog.length)} پروندهٔ مستقل را تمام کرده‌ای.</p></div>
-    <button class="button primary" data-cmd="${save.session ? 'desk' : 'next'}">${icon('play', 18)} ${save.session ? 'بازگشت به شیفت' : 'شیفت بعدی'}</button></div>
+    <div class="inline-buttons">${tab === 'library' ? '<button class="button" data-cmd="jump" data-id="practice-panel">تمرین آزاد</button>' : ''}<button class="button primary" data-cmd="${save.session ? 'desk' : 'next'}">${icon('play', 18)} ${save.session ? 'بازگشت به شیفت' : 'شیفت بعدی'}</button></div></div>
     ${tab === 'progress' ? `
       <div class="stat-grid">
         <article class="stat"><span>پروندهٔ تمام‌شده</span><strong>${number(seen.size)}</strong><small>از ${number(catalog.length)} پروندهٔ مستقل</small></article>
@@ -45,7 +45,7 @@ export function library(save: Save, tab: 'library' | 'progress') {
           </div>
         </article>`
       }).join('')}</div>
-      <section class="panel profile-panel"><h2>تمرین آزاد</h2><p>با یک بذر مشخص ترافیک همان مدل را دوباره امتحان کن. ${number(variants.length)} واریانت با شرایط شروع متفاوت هم در دسترس است.</p>
+      <section class="panel profile-panel" id="practice-panel" tabindex="-1"><h2>تمرین آزاد</h2><p>با یک بذر مشخص ترافیک همان مدل را دوباره امتحان کن. ${number(variants.length)} واریانت با شرایط شروع متفاوت هم در دسترس است.</p>
         <form id="practice-form" class="practice-form">
           <label>پرونده <select id="practice-case" required>${catalog.map(meta => `<option value="${e(meta.id)}">${e(meta.title)} · ${e(services[meta.service].name)}</option>`).join('')}</select></label>
           <label>شرایط تمرین <select id="practice-variant"><option value="">شرایط اصلی پروندهٔ انتخابی</option>${variants.map(variant => `<option value="${e(variant.id)}">${e(variant.title)}</option>`).join('')}</select></label>

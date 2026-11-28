@@ -24,7 +24,8 @@ function inspectChange(change: Change, allowed: (key: string) => boolean = () =>
 export function validateScenario(scenario: Scenario) {
   if (!scenario.id || !integer(scenario.version, 1, 100_000) || !integer(scenario.duration, 1, MAX_DURATION)
     || !integer(scenario.initialBacklog ?? 0, 0, 1_000_000)
-    || !integer(scenario.initialBacklogAge ?? 0, 0, MAX_DURATION)) {
+    || !integer(scenario.initialBacklogAge ?? 0, 0, MAX_DURATION)
+    || !integer(scenario.initialCredits ?? 0, 0, 1_000_000)) {
     throw new Error(`Invalid scenario identity or duration: ${scenario.id}`)
   }
   const slo = scenario.slo
@@ -62,7 +63,7 @@ export function validateScenario(scenario: Scenario) {
 
 function createRun(scenario: Scenario, seed: number, baseline = false): Run {
   const steady = changeVars(defaults, { set: scenario.healthy })
-  const baselineSample = initialSample(scenario, { t: 0, vars: steady, history: [], work: { queue: [], flight: [], retries: [], contended: false } })
+  const baselineSample = initialSample(scenario, { t: 0, vars: steady, history: [], work: { queue: [], flight: [], retries: [], detached: [], contended: false, credits: steady.creditLimit } })
   let vars = steady
   if (!baseline) {
     vars = changeVars(vars, { set: scenario.fault })
@@ -74,7 +75,7 @@ function createRun(scenario: Scenario, seed: number, baseline = false): Run {
   const run: Run = {
     scenarioId: scenario.id, scenarioVersion: scenario.version, seed, modelVersion: MODEL_VERSION,
     t: 0, vars, history: [], baseline: baselineSample, actions: [], pending: [],
-    work: { queue: [], flight: [], retries: [], contended: false },
+    work: { queue: [], flight: [], retries: [], detached: [], contended: false, credits: Math.min(vars.creditLimit, baseline ? steady.creditLimit : scenario.initialCredits ?? vars.creditLimit) },
   }
   if (initialBacklog > 0) {
     run.work.queue.push({ count: initialBacklog, audience: 'prior', route: 'primary', born: -(scenario.initialBacklogAge ?? -1), attemptAt: -(scenario.initialBacklogAge ?? -1), retries: 0 })
@@ -121,7 +122,7 @@ export function advance(scenario: Scenario, run: Run, seconds = 1): Run {
   if (until === run.t) return run
   const newer: Run = {
     ...run, history: run.history.slice(), pending: run.pending.slice(),
-    work: { ...run.work, queue: run.work.queue.slice(), flight: run.work.flight.slice(), retries: run.work.retries.slice() },
+    work: { ...run.work, queue: run.work.queue.slice(), flight: run.work.flight.slice(), retries: run.work.retries.slice(), detached: run.work.detached.slice() },
   }
   while (newer.t < until) {
     newer.t++
@@ -245,8 +246,9 @@ export function summarize(scenario: Scenario, run: Run) {
     good: total.good + sample.good,
     attempts: total.attempts + sample.attempts,
     retries: total.retries + sample.retries,
-    impactedSeconds: total.impactedSeconds + Number(sample.eligible > 0 && sample.good / sample.eligible < scenario.slo.target),
+    impactedSeconds: total.impactedSeconds + Number(sample.overdue > 0
+      || (sample.eligible > 0 && sample.good / sample.eligible < scenario.slo.target)),
   }), { arrivals: 0, successes: 0, eligible: 0, good: 0, attempts: 0, retries: 0, impactedSeconds: 0 })
-  return { ...sums, unresolved: sums.arrivals - sums.eligible, stableFor: latest.stableFor, cost: latest.cost,
+  return { ...sums, unresolved: sums.arrivals - sums.eligible, stableFor: latest.stableFor, cost: run.vars.cost,
     stableSince: latest.stableFor >= scenario.slo.stableFor ? latest.t - latest.stableFor + 1 : null }
 }

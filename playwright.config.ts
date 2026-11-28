@@ -7,6 +7,7 @@ const executablePath = process.env.CHROMIUM_PATH ?? (existsSync(systemChrome) ? 
 export default defineConfig({
   testDir: './tests/browser',
   fullyParallel: true,
+  workers: process.env.CI ? 2 : undefined,
   timeout: 30_000,
   use: {
     baseURL: 'http://127.0.0.1:4173',
